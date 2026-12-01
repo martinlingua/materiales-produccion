@@ -3010,6 +3010,12 @@ function avisoFaltaColumnaEntrega() {
 // recargar = false cuando se marcan varias tandas seguidas y se recarga una
 // sola vez al final (en un error se recarga igual).
 async function marcarEntregados(numeros, fecha, recargar = true) {
+  // Primero, la función de Supabase que hace todo de una vez (guarda lo que
+  // faltaba y lo consumido, cierra y pone la fecha). Si todavía no existe,
+  // se hace desde acá, que es mucho más lento (un envío por material).
+  const { error: eRpc } = await sb.rpc('entregar_pedidos', { p_numeros: numeros, p_fecha: fecha });
+  if (!eRpc) { if (recargar) await cargarTodo(); return true; }
+  if (!/entregar_pedidos|function|funci/i.test(eRpc.message)) { alert('No se pudieron cerrar los pedidos: ' + eRpc.message); await cargarTodo(); return false; }
   for (let i = 0; i < numeros.length; i += 150) {
     const tanda = numeros.slice(i, i + 150);
     if (columnaFaltanteOk && !(await guardarFaltantes(tanda))) { await cargarTodo(); return false; }
