@@ -3007,7 +3007,9 @@ function avisoFaltaColumnaEntrega() {
 
 // Marca pedidos como entregados en bloque: cierra sus requerimientos
 // (herrajes e insumos a la vez) y guarda la fecha real de entrega.
-async function marcarEntregados(numeros, fecha) {
+// recargar = false cuando se marcan varias tandas seguidas y se recarga una
+// sola vez al final (en un error se recarga igual).
+async function marcarEntregados(numeros, fecha, recargar = true) {
   for (let i = 0; i < numeros.length; i += 150) {
     const tanda = numeros.slice(i, i + 150);
     if (columnaFaltanteOk && !(await guardarFaltantes(tanda))) { await cargarTodo(); return false; }
@@ -3016,7 +3018,7 @@ async function marcarEntregados(numeros, fecha) {
     const { error: e2 } = await sb.from('pedidos').update({ entregado_en: fecha }).in('numero', tanda);
     if (e2) { alert('Se cerraron, pero no se pudo guardar la fecha de entrega: ' + e2.message); await cargarTodo(); return false; }
   }
-  await cargarTodo();
+  if (recargar) await cargarTodo();
   return true;
 }
 
@@ -4550,6 +4552,7 @@ async function importarSelco() {
       cantidad: enc.findIndex(t => t.startsWith('cant')),
       fecha: enc.findIndex(t => t.includes('corte')),
       cortado: enc.indexOf('cortado'),
+      despacho: enc.indexOf('despacho'),
     };
     const faltan = ['lote', 'pedido', 'placa', 'cortado'].filter(k => col[k] < 0);
     if (faltan.length) throw new Error('A la hoja Selco le faltan columnas: ' + faltan.join(', '));
@@ -4561,12 +4564,15 @@ async function importarSelco() {
     const codigosPorPlaca = {};
     const registros = [];
     let loteActual = null, pedidoActual = null, sinPedido = 0;
+    const despachoPorPedido = {};  // nº de pedido -> fecha real de salida (columna Despacho)
     filas.slice(iEnc + 1).forEach(f => {
       const lote = texto(f[col.lote]);
       if (!lote && !texto(f[col.pedido]) && !texto(f[col.placa])) return;
       if (lote !== loteActual) { loteActual = lote; pedidoActual = null; }
       const pedido = parseInt(texto(f[col.pedido]));
       if (Number.isFinite(pedido)) pedidoActual = pedido;
+      const despacho = col.despacho >= 0 && Number.isFinite(pedido) ? fechaISO(f[col.despacho]) : null;
+      if (despacho && !(despachoPorPedido[pedido] > despacho)) despachoPorPedido[pedido] = despacho;
       const placa = texto(f[col.placa]);
       if (!placa) {
         // Pedido del lote sin placa en su fila: igual se guarda que está en
@@ -4604,6 +4610,25 @@ async function importarSelco() {
     aviso.innerHTML = `<div class="aviso ok">Listo: ${placas.length} placas de ${pedidos.size} pedidos; ${conCorte.size} pedidos tienen al menos una placa cortada.${sinPedido ? ` ${sinPedido} placas sin pedido en su lote se ignoraron.` : ''}</div>`
       + (sinRelacion.length ? `<div class="aviso info">Placas cortadas de pedidos abiertos que no encontré en el catálogo (no descuentan material): ${sinRelacion.map(escaparHTML).join(', ')}.</div>` : '');
     input.value = '';
+
+    // Pedidos que siguen abiertos pero la planilla ya dice que salieron: se
+    // marcan entregados con esa fecha (una tanda por fecha, una recarga al final).
+    const abiertosAhora = new Set([...datosPendientes.herraje, ...datosPendientes.insumo].map(f => f.pedido_numero));
+    const porFecha = {};
+    Object.keys(despachoPorPedido).map(Number).filter(n => abiertosAhora.has(n))
+      .forEach(n => (porFecha[despachoPorPedido[n]] = porFecha[despachoPorPedido[n]] || []).push(n));
+    const despachados = [].concat(...Object.values(porFecha)).sort((a, b) => a - b);
+    if (despachados.length && columnaEntregaOk) {
+      aviso.innerHTML += '<div class="aviso info">Marcando como entregados los pedidos que la planilla ya da por despachados...</div>';
+      let ok = true;
+      for (const fecha of Object.keys(porFecha)) {
+        if (!(await marcarEntregados(porFecha[fecha], fecha, false))) { ok = false; break; }
+      }
+      aviso.lastChild.remove();
+      aviso.innerHTML += ok
+        ? `<div class="aviso ok">${despachados.length} pedido(s) figuraban despachados en la planilla (columna Despacho) y se marcaron entregados con esa fecha: ${despachados.join(', ')}.</div>`
+        : '<div class="aviso error">No se pudieron marcar todos los pedidos despachados; revisá el filtro "Entregados / cerrados".</div>';
+    }
     await cargarTodo();
   } catch (e) {
     aviso.innerHTML = `<div class="aviso error">No se pudo cargar: ${escaparHTML(e.message)}</div>`;
