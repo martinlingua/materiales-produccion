@@ -974,18 +974,34 @@ let estadosPedidos = {};  // numero -> {estado, materiales_pendientes, materiale
 // Supabase/PostgREST corta cada respuesta en 1000 filas por default.
 // Esta función pagina hasta traer todo — construirQuery debe devolver
 // un query NUEVO cada vez que se la llama (no un builder ya usado).
-async function obtenerTodasLasFilas(construirQuery, tamanoPagina = 1000) {
+// Pide las páginas de a varias a la vez (de a una, las tablas grandes
+// tardaban varios segundos en cada recarga).
+async function obtenerTodasLasFilas(construirQuery, tamanoPagina = 1000, simultaneas = 4) {
   let desde = 0;
   let todo = [];
   while (true) {
-    const { data, error } = await construirQuery().range(desde, desde + tamanoPagina - 1);
-    if (error) return { data: null, error };
-    if (!data || data.length === 0) break;
-    todo = todo.concat(data);
-    if (data.length < tamanoPagina) break;
-    desde += tamanoPagina;
+    const tanda = [];
+    for (let k = 0; k < simultaneas; k++) {
+      const ini = desde + k * tamanoPagina;
+      tanda.push(construirQuery().range(ini, ini + tamanoPagina - 1));
+    }
+    const resultados = await Promise.all(tanda);
+    for (const { data, error } of resultados) {
+      if (error) return { data: null, error };
+      if (data && data.length) todo = todo.concat(data);
+      if (!data || data.length < tamanoPagina) return { data: todo, error: null };
+    }
+    desde += simultaneas * tamanoPagina;
   }
-  return { data: todo, error: null };
+}
+
+// Los pendientes salen de una vista que reparte el stock: armar cada página
+// de 1000 filas la recalcula entera. app_pendientes() la devuelve de una sola
+// vez; si la función todavía no existe en Supabase, se pagina como antes.
+async function obtenerPendientes() {
+  const { data, error } = await sb.rpc('app_pendientes');
+  if (!error && Array.isArray(data)) return { data, error: null };
+  return obtenerTodasLasFilas(() => sb.from('v_pendientes').select('*').order('requerimiento_id'), 1000, 1);
 }
 
 // ---------------------------------------------------------------------
@@ -1060,7 +1076,7 @@ async function cargarTodo() {
   // Todas las lecturas salen juntas en vez de una detrás de otra: son unas
   // 60 páginas de 1000 filas y en serie la espera se suma.
   const [rPend, rEstados, rCerrados, rPedidos, rMats, , rCortes] = await Promise.all([
-    obtenerTodasLasFilas(() => sb.from('v_pendientes').select('*').order('requerimiento_id')),
+    obtenerPendientes(),
     obtenerTodasLasFilas(() => sb.from('v_estado_pedidos').select('*').order('numero')),
     // Requerimientos cerrados a mano (activo = false) — no viven en
     // v_pendientes porque esa vista solo trae requerimientos activos.
