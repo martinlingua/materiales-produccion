@@ -4535,15 +4535,23 @@ async function actualizarFechasSeguimiento() {
       (gruposFecha[k] = gruposFecha[k] || []).push(p.numero);
     });
   });
+  // Se cuenta lo que Supabase guardó de verdad: si los permisos no lo dejan,
+  // no da error, simplemente no cambia ninguna fila.
+  const guardados = new Set();
   for (const [k, nums] of Object.entries(gruposFecha)) {
     const [campo, fecha] = k.split('|');
     for (let i = 0; i < nums.length; i += 150) {
-      const { error } = await sb.from('pedidos').update({ [campo]: fecha }).in('numero', nums.slice(i, i + 150));
+      const { data, error } = await sb.from('pedidos').update({ [campo]: fecha }).in('numero', nums.slice(i, i + 150)).select('numero');
       if (error) {
         aviso.innerHTML = `<div class="aviso error">Error actualizando fechas: ${escaparHTML(error.message)}</div>`;
         return;
       }
+      (data || []).forEach(p => guardados.add(p.numero));
     }
+  }
+  if (coinciden > 0 && guardados.size === 0) {
+    aviso.innerHTML = '<div class="aviso error">Supabase no guardó ninguna fecha (probablemente tu usuario no tiene permiso para modificar pedidos).</div>';
+    return;
   }
 
   // Distribuidor y cliente de todos los pedidos del archivo (sirve para las
@@ -4552,7 +4560,7 @@ async function actualizarFechasSeguimiento() {
   const { error: errSeg } = await sb.from('seguimiento_pedidos').upsert(Object.values(dedup), { onConflict: 'pedido_numero' });
 
   await cargarTodo();
-  let mensaje = `<div class="aviso ok">Fechas actualizadas en ${coinciden} pedido(s).</div>`;
+  let mensaje = `<div class="aviso ok">Fechas actualizadas en ${guardados.size} pedido(s).</div>`;
   if (errSeg) mensaje += `<div class="aviso error">Las fechas se guardaron, pero no se pudieron guardar distribuidor/cliente para las etiquetas: ${errSeg.message}. Falta crear la tabla "seguimiento_pedidos" en Supabase.</div>`;
   if (sinPedido > 0) {
     mensaje += `<div class="aviso info">${sinPedido} pedido(s) del archivo todavía no existen en el sistema — no se tocan hasta que entren por "Importar del sistema".</div>`;
