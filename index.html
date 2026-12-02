@@ -107,6 +107,7 @@
   .chip.con-faltantes { background: #fde8d3; color: #b25a00; }
   .chip.cortado { background: #dcebf7; color: #1d5a8a; }
   .chip.falta { background: #fde3e3; color: #a33; }
+  .contador-produccion { align-self: center; margin-left: 8px; font-size: 14px; color: var(--gris-oscuro); background: #fff; border: 1px solid #e8e6e0; border-radius: 4px; padding: 5px 10px; }
   .fecha-atrasada { color: var(--rojo); font-weight: 700; }
   .icono { display: inline-block; vertical-align: -2px; margin-left: 5px; }
   .frase { font-size: 13px; }
@@ -282,6 +283,7 @@
         <button class="primario" style="font-size:12px; padding:6px 10px;" onclick="entregarPorDistribuidor()" title="Marca como entregados los pedidos de un distribuidor en una semana (herrajes e insumos a la vez)">
           Entregar por distribuidor
         </button>
+        <span class="contador-produccion" title="Pedidos abiertos (herrajes e insumos), sin importar los filtros">Pedidos en producción: <strong id="contador-produccion-herraje">—</strong></span>
         <button class="primario" style="font-size:12px; padding:6px 10px;" onclick="entregarSeleccion('herraje')"
                 title="Marca como entregados los pedidos tildados (herrajes e insumos a la vez), con la fecha real de entrega">
           Marcar entregados
@@ -338,6 +340,7 @@
         <button class="primario" style="font-size:12px; padding:6px 10px;" onclick="entregarPorDistribuidor()" title="Marca como entregados los pedidos de un distribuidor en una semana (herrajes e insumos a la vez)">
           Entregar por distribuidor
         </button>
+        <span class="contador-produccion" title="Pedidos abiertos (herrajes e insumos), sin importar los filtros">Pedidos en producción: <strong id="contador-produccion-insumo">—</strong></span>
         <button class="primario" style="font-size:12px; padding:6px 10px;" onclick="entregarSeleccion('insumo')"
                 title="Marca como entregados los pedidos tildados (herrajes e insumos a la vez), con la fecha real de entrega">
           Marcar entregados
@@ -2427,7 +2430,18 @@ function limpiarFiltros(rubro, soloFechas = false) {
   renderizarPedidos(rubro);
 }
 
+// Pedidos en cola: los que siguen abiertos en herrajes o en insumos.
+function actualizarContadorProduccion() {
+  const abiertos = new Set();
+  ['herraje', 'insumo'].forEach(ru => datosPendientes[ru].forEach(f => abiertos.add(f.pedido_numero)));
+  ['herraje', 'insumo'].forEach(ru => {
+    const el = document.getElementById('contador-produccion-' + ru);
+    if (el) el.textContent = abiertos.size;
+  });
+}
+
 function renderizarPedidos(rubro) {
+  actualizarContadorProduccion();
   actualizarAvisoFiltros(rubro);
   const vista = document.getElementById('vista-' + rubro).value;
   const thead = document.getElementById('thead-' + rubro);
