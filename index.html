@@ -627,8 +627,9 @@
       <div class="panel">
         <h2>Actualizar fechas de salida</h2>
         <p style="font-size:13px; color:var(--gris-claro); margin-top:-6px;">
-          Subí el export de seguimiento de producción (columnas <strong>Pedido</strong>, <strong>FIngreso</strong>,
-          <strong>FSalida</strong>). Actualiza la fecha de ingreso y la fecha de salida de los pedidos que
+          Subí el export de seguimiento de producción ("HojaCarga", columnas <strong>Pedido</strong> y
+          <strong>FSalida</strong>; si trae <strong>FIngreso</strong>, también se usa). Actualiza la fecha de salida
+          (y la de ingreso, si viene) de los pedidos que
           <strong>ya existen</strong> en el sistema — nunca crea pedidos nuevos ni toca ningún otro dato. La fecha
           de salida pasa a ser el criterio principal para repartir el stock disponible entre pedidos (antes de
           eso, se usa la fecha pactada).
@@ -4523,10 +4524,26 @@ async function actualizarFechasSeguimiento() {
   const coinciden = pares.filter(p => numerosExistentes.has(p.numero)).length;
   const sinPedido = pares.length - coinciden;
 
-  const { error } = await sb.rpc('actualizar_fechas_pedidos', { p_pares: pares });
-  if (error) {
-    aviso.innerHTML = `<div class="aviso error">Error actualizando fechas: ${error.message}</div>`;
-    return;
+  // Se actualiza directo, agrupando por fecha (un envío por fecha distinta) y
+  // solo las fechas que trae el archivo: el export "HojaCarga" no tiene
+  // FIngreso y no por eso tiene que dejar de actualizar la salida.
+  const gruposFecha = {};
+  pares.filter(p => numerosExistentes.has(p.numero)).forEach(p => {
+    ['fecha_salida', 'fecha_ingreso'].forEach(campo => {
+      if (!p[campo]) return;
+      const k = campo + '|' + p[campo];
+      (gruposFecha[k] = gruposFecha[k] || []).push(p.numero);
+    });
+  });
+  for (const [k, nums] of Object.entries(gruposFecha)) {
+    const [campo, fecha] = k.split('|');
+    for (let i = 0; i < nums.length; i += 150) {
+      const { error } = await sb.from('pedidos').update({ [campo]: fecha }).in('numero', nums.slice(i, i + 150));
+      if (error) {
+        aviso.innerHTML = `<div class="aviso error">Error actualizando fechas: ${escaparHTML(error.message)}</div>`;
+        return;
+      }
+    }
   }
 
   // Distribuidor y cliente de todos los pedidos del archivo (sirve para las
