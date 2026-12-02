@@ -235,8 +235,6 @@
     <button data-tab="herraje" class="tab-btn activa" onclick="cambiarTab('herraje')">Herrajes</button>
     <button data-tab="insumo" class="tab-btn" onclick="cambiarTab('insumo')">Insumos</button>
     <button data-tab="existencias" class="tab-btn" onclick="cambiarTab('existencias')">Stock actual</button>
-    <button data-tab="alertas" id="btn-tab-alertas" class="tab-btn" onclick="cambiarTab('alertas')">Alertas</button>
-    <button data-tab="recepcion" class="tab-btn" onclick="cambiarTab('recepcion')">Cargar recepción</button>
     <button data-tab="etiquetas" class="tab-btn" onclick="cambiarTab('etiquetas')">Etiquetas de piezas</button>
     <button data-tab="importar" class="tab-btn solo-comprador" onclick="cambiarTab('importar')">Importar del sistema</button>
     <button data-tab="stock" class="tab-btn solo-comprador" onclick="cambiarTab('stock')">Actualizar stock físico</button>
@@ -389,82 +387,6 @@
       </thead><tbody id="tbody-existencias"></tbody></table>
     </section>
 
-    <!-- RECEPCION -->
-    <section id="sec-recepcion" class="seccion">
-      <div class="panel">
-        <h2>Cargar recepción de material</h2>
-        <div class="fila-form">
-          <label>Rubro
-            <select id="rec-rubro" onchange="actualizarUnidadRecepcion()">
-              <option value="herraje">Herraje</option>
-              <option value="insumo">Insumo</option>
-            </select>
-          </label>
-          <label>Material
-            <input type="text" id="rec-material-busqueda" placeholder="Código o nombre..." oninput="buscarMateriales()">
-          </label>
-          <label id="rec-cantidad-label">Cantidad
-            <input type="number" id="rec-cantidad" min="0" step="0.01" oninput="actualizarPreviaConversion()">
-          </label>
-          <label>Pedido puntual (opcional)
-            <input type="number" id="rec-pedido" placeholder="Dejar vacío = stock general">
-          </label>
-          <button class="primario" onclick="cargarRecepcion()">Registrar recepción</button>
-        </div>
-        <div id="rec-sugerencias" style="font-size:12px; color:var(--gris-claro); max-height:120px; overflow:auto;"></div>
-        <div id="rec-previa" style="font-size:13px; color:var(--gris-oscuro); font-weight:500;"></div>
-        <div id="rec-aviso"></div>
-      </div>
-
-      <div class="panel">
-        <h2>Últimas recepciones cargadas</h2>
-        <p style="font-size:13px; color:var(--gris-claro); margin-top:-6px;">
-          Para chequear si algo ya se cargó antes de volver a cargarlo.
-        </p>
-        <div class="fila-form">
-          <label>Rubro
-            <select id="rec-hist-rubro" onchange="cargarHistorialRecepciones()">
-              <option value="todos">Todos</option>
-              <option value="herraje">Herraje</option>
-              <option value="insumo">Insumo</option>
-            </select>
-          </label>
-          <label>Buscar
-            <input type="text" id="rec-hist-busqueda" placeholder="Código o nombre..." oninput="cargarHistorialRecepciones()">
-          </label>
-        </div>
-        <table class="pedidos"><thead>
-          <tr><th>Fecha</th><th>Código</th><th>Material</th><th>Cantidad</th><th>Pedido</th><th>Cargado por</th></tr>
-        </thead><tbody id="tbody-rec-historial"></tbody></table>
-      </div>
-    </section>
-
-    <!-- ALERTAS -->
-    <section id="sec-alertas" class="seccion">
-      <div class="panel">
-        <h2>Alertas de faltantes y mercadería en camino</h2>
-        <div class="fila-form">
-          <label>Avisar cuando el pedido sale en
-            <select id="alerta-dias" onchange="cambioUmbralAlertas()">
-              <option value="3">3 días</option><option value="5">5 días</option><option value="7" selected>7 días</option>
-              <option value="10">10 días</option><option value="14">14 días</option>
-            </select>
-          </label>
-          <label>Rubro
-            <select id="alerta-rubro" onchange="renderizarAlertas()">
-              <option value="todos">Todos</option><option value="herraje">Herrajes</option><option value="insumo">Insumos</option>
-            </select>
-          </label>
-          <label>Buscar
-            <input type="text" id="alerta-texto" placeholder="Material, proveedor, pedido o cliente..." oninput="renderizarAlertas()">
-          </label>
-          <label style="display:flex; align-items:center; gap:5px; align-self:end; padding-bottom:6px;">
-            <input type="checkbox" id="alerta-pedidos" checked onchange="renderizarAlertas()"> Mostrar pedidos afectados
-          </label>
-        </div>
-        <div id="alertas-contenido"></div>
-      </div>
-    </section>
 
     <!-- INDICADORES -->
     <section id="sec-indicadores" class="seccion">
@@ -923,7 +845,6 @@ async function cargarPerfil() {
   if (data.rol === 'comprador' || data.rol === 'deposito') {
     document.querySelectorAll('.solo-comprador').forEach(el => el.style.display = 'inline-block');
   }
-  try { const u = localStorage.getItem('umbral_alertas'); if (u && document.querySelector('#alerta-dias option[value="' + u + '"]')) document.getElementById('alerta-dias').value = u; } catch (e) {}
   if (data.rol !== 'sector') cambiarTab('herraje');
   // Usuarios de sector (carpintería, pintura, melamina): solo ven la pestaña
   // de etiquetas, en modo lectura. No cargamos el resto de los datos.
@@ -957,9 +878,7 @@ function cambiarTab(tab) {
   document.querySelectorAll('.seccion').forEach(s => s.classList.remove('activa'));
   document.getElementById('sec-' + tab).classList.add('activa');
   if (tab === 'catalogo') cargarCatalogo();
-  if (tab === 'recepcion') cargarHistorialRecepciones();
   if (tab === 'camino') renderizarCamino();
-  if (tab === 'alertas') renderizarAlertas();
   if (tab === 'indicadores') cargarIndicadores();
   if (tab === 'etiquetas') cargarEtiquetas();
   if (tab === 'existencias') cargarExistencias();
@@ -1165,7 +1084,6 @@ async function cargarTodo() {
   renderizarPedidos('herraje');
   renderizarPedidos('insumo');
   actualizarBadgeCamino();
-  actualizarAlertas();
   if (tabActiva === 'camino') renderizarCamino();
   cargarUltimaImportacion();
 }
@@ -1996,127 +1914,6 @@ async function ocConfirmar() {
   document.getElementById('oc-preview').innerHTML = '';
   document.getElementById('oc-archivo').value = '';
   await cargarTodo();
-}
-
-// ---------------------------------------------------------------------
-// ALERTAS: materiales con faltante real (o mercadería en camino que llega
-// tarde) para pedidos que salen pronto. Se calcula en el navegador con lo
-// que ya está cargado: pendientes + mercadería en camino.
-// ---------------------------------------------------------------------
-function alDiasHasta(iso) {
-  const hoy = new Date(fechaLocalISO(new Date()) + 'T00:00:00');
-  return Math.round((new Date(iso + 'T00:00:00') - hoy) / 86400000);
-}
-function alTextoDias(d) {
-  return d < 0 ? `VENCIDA hace ${-d}d` : d === 0 ? 'HOY' : d === 1 ? 'mañana' : `en ${d}d`;
-}
-
-let alertasCache = { items: [], sinFecha: [] };
-
-function calcularAlertas(umbral) {
-  const hoy = fechaLocalISO(new Date());
-  const grupos = {};
-  const sinFecha = {};
-  ['herraje', 'insumo'].forEach(rubro => datosPendientes[rubro].forEach(f => {
-    if (!(Number(f.pendiente) > 0.005)) return;
-    const key = rubro + '|' + f.material_codigo;
-    if (!f.fecha_salida) {
-      if (!sinFecha[f.pedido_numero]) sinFecha[f.pedido_numero] = { pedido: f.pedido_numero, cliente: f.cliente, materiales: new Set() };
-      sinFecha[f.pedido_numero].materiales.add(f.material_codigo);
-      return;
-    }
-    const d = alDiasHasta(f.fecha_salida);
-    const motivos = [];
-    let sev = 0;
-    const sevAlta = d <= 2 ? 3 : 2;
-    if (f._comprar > 0.005 && d <= umbral) { motivos.push('Falta comprar'); sev = Math.max(sev, sevAlta); }
-    if (f._camino > 0.005) {
-      if (f._llegada && f._llegada > f.fecha_salida) {
-        motivos.push(`En camino: llega el ${formatearFechaCorta(f._llegada)}, después de la salida`); sev = Math.max(sev, sevAlta);
-      } else if (f._llegada && f._llegada < hoy && d <= umbral) {
-        motivos.push(`En camino atrasado: debía llegar el ${formatearFechaCorta(f._llegada)}`); sev = Math.max(sev, sevAlta);
-      } else if (f._llegadaSinFecha && d <= umbral) {
-        motivos.push('En camino sin fecha de llegada'); sev = Math.max(sev, 1);
-      }
-    }
-    if (!motivos.length) return;
-    if (!grupos[key]) grupos[key] = { rubro, codigo: f.material_codigo, nombre: f.material_nombre, proveedor: f.proveedor, umed: f.umed, sev: 0, minDias: 9999, comprar: 0, camino: 0, motivos: new Set(), pedidos: [] };
-    const g = grupos[key];
-    g.sev = Math.max(g.sev, sev);
-    g.minDias = Math.min(g.minDias, d);
-    if (motivos.includes('Falta comprar')) g.comprar += f._comprar;
-    if (f._camino > 0.005 && motivos.some(m => m.startsWith('En camino'))) g.camino += f._camino;
-    motivos.forEach(m => g.motivos.add(m));
-    g.pedidos.push({ n: f.pedido_numero, cliente: f.cliente, salida: f.fecha_salida, d });
-  }));
-  const items = Object.values(grupos).sort((a, b) => b.sev - a.sev || a.minDias - b.minDias);
-  return { items, sinFecha: Object.values(sinFecha).sort((a, b) => a.pedido - b.pedido) };
-}
-
-function alertasUmbral() {
-  const el = document.getElementById('alerta-dias');
-  return el ? (parseInt(el.value) || 7) : 7;
-}
-
-function actualizarAlertas() {
-  alertasCache = calcularAlertas(alertasUmbral());
-  const n = alertasCache.items.filter(a => a.sev >= 2).length;
-  const btn = document.getElementById('btn-tab-alertas');
-  if (btn) btn.textContent = 'Alertas' + (n > 0 ? ` (${n})` : '');
-  if (tabActiva === 'alertas') renderizarAlertas();
-}
-
-function cambioUmbralAlertas() {
-  try { localStorage.setItem('umbral_alertas', String(alertasUmbral())); } catch (e) {}
-  actualizarAlertas();
-}
-
-function renderizarAlertas() {
-  const cont = document.getElementById('alertas-contenido');
-  const rubro = document.getElementById('alerta-rubro').value;
-  const palabras = normalizarTexto(document.getElementById('alerta-texto').value).split(/\s+/).filter(Boolean);
-  const umbral = alertasUmbral();
-  const conPedidos = document.getElementById('alerta-pedidos').checked;
-  const etiqueta = { 3: ['CRÍTICA', 'background:#fde3e3;color:#a33;'], 2: ['ALTA', 'background:#ffe9d6;color:#a4510b;'], 1: ['MEDIA', 'background:#fff0b3;color:#7a5a00;'] };
-  const items = alertasCache.items
-    .filter(a => rubro === 'todos' || a.rubro === rubro)
-    .filter(a => { const t = normalizarTexto(a.codigo + ' ' + a.nombre + ' ' + (a.proveedor || '') + ' ' + a.pedidos.map(p => p.n + ' ' + (p.cliente || '')).join(' ')); return palabras.every(p => t.includes(p)); });
-  const cuenta = n => items.filter(a => a.sev === n).length;
-
-  let html = `<div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
-    <span class="sev" style="${etiqueta[3][1]}">${cuenta(3)} críticas</span>
-    <span class="sev" style="${etiqueta[2][1]}">${cuenta(2)} altas</span>
-    <span class="sev" style="${etiqueta[1][1]}">${cuenta(1)} medias</span>
-    <span style="font-size:12px; color:var(--gris-claro); align-self:center;">Crítica = el pedido sale en 2 días o menos (o ya hoy). Alta = sale dentro de ${umbral} días, o la mercadería en camino llega después de la salida.</span></div>`;
-
-  if (items.length === 0) {
-    html += '<div class="aviso ok">No hay alertas con estos filtros.</div>';
-  } else {
-    html += `<table class="pedidos"><thead><tr><th>Gravedad</th><th>Material</th><th>A comprar</th><th>En camino</th><th>${conPedidos ? 'Pedidos afectados' : 'Próxima salida'}</th><th>Motivo</th></tr></thead><tbody>` +
-      items.map(a => {
-        const peds = a.pedidos.slice().sort((x, y) => x.d - y.d);
-        const lista = peds.slice(0, 6).map(p => `<div>${p.n}${p.cliente ? ' · ' + escaparHTML(p.cliente) : ''} — sale ${formatearFechaCorta(p.salida)} <strong>(${alTextoDias(p.d)})</strong></div>`).join('') +
-          (peds.length > 6 ? `<div style="color:var(--gris-claro);">y ${peds.length - 6} más</div>` : '');
-        const un = unidadDe(a.codigo, a.rubro, a.umed);
-        const primero = peds[0];
-        const resumen = `<div>${formatearFechaCorta(primero.salida)} <strong>(${alTextoDias(primero.d)})</strong></div><div style="color:var(--gris-claro);">${peds.length} pedido${peds.length === 1 ? '' : 's'} afectado${peds.length === 1 ? '' : 's'}</div>`;
-        return `<tr>
-          <td><span class="sev" style="${etiqueta[a.sev][1]}">${etiqueta[a.sev][0]}</span></td>
-          <td><strong>${a.codigo}</strong> — ${escaparHTML(a.nombre || '')}<div style="font-size:11px; color:var(--gris-claro);">${a.rubro}${a.proveedor ? ' · ' + escaparHTML(a.proveedor) : ''}</div></td>
-          <td class="pend-num ${a.comprar > 0.005 ? 'pend-pos' : ''}">${a.comprar > 0.005 ? cantidadConUnidad(a.comprar, un) : '—'}</td>
-          <td class="pend-num ${a.camino > 0.005 ? 'pend-camino' : ''}">${a.camino > 0.005 ? cantidadConUnidad(a.camino, un, 'cerca') : '—'}</td>
-          <td style="font-size:12px;">${conPedidos ? lista : resumen}</td>
-          <td style="font-size:12px;">${Array.from(a.motivos).map(escaparHTML).join('<br>')}</td>
-        </tr>`;
-      }).join('') + '</tbody></table>';
-  }
-
-  if (alertasCache.sinFecha.length > 0) {
-    html += `<details style="margin-top:14px;"><summary style="cursor:pointer; color:var(--gris-claro);">⚠ ${alertasCache.sinFecha.length} pedido(s) con faltante y SIN fecha de salida: las alertas no los ven</summary>
-      <div style="font-size:12px; margin-top:6px;">${alertasCache.sinFecha.map(p => `${p.pedido}${p.cliente ? ' · ' + escaparHTML(p.cliente) : ''} (${p.materiales.size} material${p.materiales.size === 1 ? '' : 'es'})`).join('<br>')}</div>
-      <div style="font-size:12px; color:var(--gris-claro); margin-top:6px;">La fecha de salida se carga con "Actualizar fechas de salida" (archivo de Seguimiento).</div></details>`;
-  }
-  cont.innerHTML = html;
 }
 
 // ---------------------------------------------------------------------
@@ -4143,164 +3940,6 @@ function buscarParaAjuste() {
 }
 
 // ---------------------------------------------------------------------
-// RECEPCIONES
-// ---------------------------------------------------------------------
-function buscarMateriales() {
-  const rubro = document.getElementById('rec-rubro').value;
-  const q = document.getElementById('rec-material-busqueda').value.toLowerCase();
-  const cont = document.getElementById('rec-sugerencias');
-  if (!q) { cont.innerHTML = ''; return; }
-  const coincidencias = materialesCache
-    .filter(m => m.rubro === rubro)
-    .filter(m => String(m.codigo).includes(q) || (m.nombre || '').toLowerCase().includes(q))
-    .slice(0, 8);
-  cont.innerHTML = coincidencias.map(m =>
-    `<div style="cursor:pointer; padding:3px 0;" onclick='seleccionarMaterial(${JSON.stringify(m).replace(/'/g, "&#39;")})'>
-      ${m.codigo} — ${m.nombre} (${m.proveedor || 'sin proveedor'})
-    </div>`
-  ).join('') || '<div>Sin coincidencias</div>';
-}
-
-let materialSeleccionado = null;
-function seleccionarMaterial(material) {
-  materialSeleccionado = material;
-  document.getElementById('rec-material-busqueda').value = `${material.codigo} — ${material.nombre}`;
-  document.getElementById('rec-sugerencias').innerHTML = '';
-  actualizarUnidadRecepcion();
-}
-
-function actualizarUnidadRecepcion() {
-  const label = document.getElementById('rec-cantidad-label');
-  if (materialSeleccionado && materialSeleccionado.unidad_conteo && Number(materialSeleccionado.factor_conversion) !== 1) {
-    label.innerHTML = `Cantidad (en <strong>${materialSeleccionado.unidad_conteo}</strong>)
-      <input type="number" id="rec-cantidad" min="0" step="0.01" oninput="actualizarPreviaConversion()">`;
-  } else {
-    label.innerHTML = `Cantidad${materialSeleccionado && materialSeleccionado.umed ? ` (en ${materialSeleccionado.umed})` : ''}
-      <input type="number" id="rec-cantidad" min="0" step="0.01" oninput="actualizarPreviaConversion()">`;
-  }
-  actualizarPreviaConversion();
-}
-
-function actualizarPreviaConversion() {
-  const previa = document.getElementById('rec-previa');
-  const input = document.getElementById('rec-cantidad');
-  const cantidad = parseFloat(input.value);
-  if (!materialSeleccionado || !Number.isFinite(cantidad) || cantidad <= 0) {
-    previa.textContent = '';
-    return;
-  }
-  const factor = Number(materialSeleccionado.factor_conversion) || 1;
-  if (factor !== 1) {
-    previa.textContent = `= ${redondear2(cantidad * factor)} ${materialSeleccionado.umed || ''}`;
-  } else {
-    previa.textContent = '';
-  }
-}
-
-// ---------------------------------------------------------------------
-// HISTORIAL DE RECEPCIONES (últimas cargas, para no duplicar)
-// ---------------------------------------------------------------------
-let nombresPorUsuarioId = {};
-
-async function cargarHistorialRecepciones() {
-  const rubro = document.getElementById('rec-hist-rubro').value;
-  const q = (document.getElementById('rec-hist-busqueda').value || '').toLowerCase();
-  const tbody = document.getElementById('tbody-rec-historial');
-  tbody.innerHTML = '<tr><td colspan="6">Cargando...</td></tr>';
-
-  let consulta = sb
-    .from('recepciones')
-    .select('fecha, material_codigo, material_rubro, cantidad, cantidad_contada, pedido_numero, usuario_id')
-    .order('fecha', { ascending: false })
-    .limit(100);
-  if (rubro !== 'todos') consulta = consulta.eq('material_rubro', rubro);
-
-  const { data, error } = await consulta;
-  if (error) {
-    tbody.innerHTML = `<tr><td colspan="6">Error: ${error.message}</td></tr>`;
-    return;
-  }
-
-  // Nombres de usuario (cache, para no repetir consultas)
-  if (Object.keys(nombresPorUsuarioId).length === 0) {
-    const { data: perfiles } = await obtenerTodasLasFilas(() => sb.from('perfiles').select('id, nombre').order('id'));
-    (perfiles || []).forEach(p => nombresPorUsuarioId[p.id] = p.nombre);
-  }
-
-  const filtrados = (data || []).filter(r => {
-    if (!q) return true;
-    const mat = materialesCache.find(m => m.codigo === r.material_codigo && m.rubro === r.material_rubro);
-    return String(r.material_codigo).includes(q) || (mat && (mat.nombre || '').toLowerCase().includes(q));
-  });
-
-  tbody.innerHTML = '';
-  if (filtrados.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="6" style="color:var(--gris-claro);">Sin recepciones cargadas todavía.</td></tr>';
-    return;
-  }
-
-  filtrados.forEach(r => {
-    const mat = materialesCache.find(m => m.codigo === r.material_codigo && m.rubro === r.material_rubro);
-    const fecha = new Date(r.fecha).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-    const cantidadTexto = r.cantidad_contada && Number(r.cantidad_contada) !== Number(r.cantidad)
-      ? `${redondear2(r.cantidad_contada)} ${mat?.unidad_conteo || ''} = ${redondear2(r.cantidad)} ${mat?.umed || ''}`
-      : `${redondear2(r.cantidad)} ${mat?.umed || ''}`;
-    const tr = document.createElement('tr');
-    tr.innerHTML = `
-      <td>${fecha}</td>
-      <td>${r.material_codigo}</td>
-      <td>${mat?.nombre || '(material no encontrado)'}</td>
-      <td>${cantidadTexto}</td>
-      <td>${r.pedido_numero || '<span style="color:var(--gris-claro);">stock general</span>'}</td>
-      <td>${nombresPorUsuarioId[r.usuario_id] || ''}</td>
-    `;
-    tbody.appendChild(tr);
-  });
-}
-
-async function cargarRecepcion() {
-  const aviso = document.getElementById('rec-aviso');
-  aviso.innerHTML = '';
-  if (!materialSeleccionado) {
-    aviso.innerHTML = '<div class="aviso error">Elegí un material de la lista de sugerencias.</div>';
-    return;
-  }
-  const cantidadContada = parseFloat(document.getElementById('rec-cantidad').value);
-  if (!cantidadContada || cantidadContada <= 0) {
-    aviso.innerHTML = '<div class="aviso error">Ingresá una cantidad mayor a 0.</div>';
-    return;
-  }
-  const pedidoTxt = document.getElementById('rec-pedido').value.trim();
-  const pedido_numero = pedidoTxt ? parseInt(pedidoTxt) : null;
-  const factor = Number(materialSeleccionado.factor_conversion) || 1;
-  const cantidad = cantidadContada * factor;
-
-  const { error } = await sb.from('recepciones').insert({
-    material_codigo: materialSeleccionado.codigo,
-    material_rubro: materialSeleccionado.rubro,
-    cantidad,
-    cantidad_contada: cantidadContada,
-    factor_aplicado: factor,
-    pedido_numero,
-    usuario_id: perfilActual.id,
-  });
-
-  if (error) {
-    aviso.innerHTML = `<div class="aviso error">No se pudo registrar: ${error.message}</div>`;
-    return;
-  }
-  aviso.innerHTML = factor !== 1
-    ? `<div class="aviso ok">Recepción registrada: ${cantidadContada} ${materialSeleccionado.unidad_conteo || ''} = ${redondear2(cantidad)} ${materialSeleccionado.umed || ''}.</div>`
-    : '<div class="aviso ok">Recepción registrada.</div>';
-  document.getElementById('rec-cantidad').value = '';
-  document.getElementById('rec-pedido').value = '';
-  document.getElementById('rec-material-busqueda').value = '';
-  document.getElementById('rec-previa').textContent = '';
-  materialSeleccionado = null;
-  await cargarTodo();
-}
-
-// ---------------------------------------------------------------------
 // IMPORTAR EXPORT DEL ERP (el .xls real es HTML de una grilla ASP.NET)
 // ---------------------------------------------------------------------
 const COLUMNAS = {
@@ -4515,24 +4154,27 @@ async function actualizarFechasSeguimiento() {
   }
 
   const numeros = pares.map(p => p.numero);
-  const { data: existentes, error: errExist } = await obtenerTodasLasFilas(() => sb.from('pedidos').select('numero').in('numero', numeros));
+  const { data: existentes, error: errExist } = await obtenerTodasLasFilas(() => sb.from('pedidos').select('numero, fecha_salida, fecha_ingreso').in('numero', numeros));
   if (errExist) {
     aviso.innerHTML = `<div class="aviso error">Error consultando pedidos: ${errExist.message}</div>`;
     return;
   }
-  const numerosExistentes = new Set((existentes || []).map(p => p.numero));
-  const coinciden = pares.filter(p => numerosExistentes.has(p.numero)).length;
+  const actuales = {};
+  (existentes || []).forEach(p => { actuales[p.numero] = p; });
+  const coinciden = pares.filter(p => actuales[p.numero]).length;
   const sinPedido = pares.length - coinciden;
 
-  // Se actualiza directo, agrupando por fecha (un envío por fecha distinta) y
-  // solo las fechas que trae el archivo: el export "HojaCarga" no tiene
-  // FIngreso y no por eso tiene que dejar de actualizar la salida.
+  // Solo se guardan las fechas que cambiaron, agrupadas por fecha (un envío
+  // por fecha distinta), y solo las que trae el archivo: el export
+  // "HojaCarga" no tiene FIngreso y no por eso deja de actualizar la salida.
   const gruposFecha = {};
-  pares.filter(p => numerosExistentes.has(p.numero)).forEach(p => {
+  const cambian = new Set();
+  pares.filter(p => actuales[p.numero]).forEach(p => {
     ['fecha_salida', 'fecha_ingreso'].forEach(campo => {
-      if (!p[campo]) return;
+      if (!p[campo] || p[campo] === actuales[p.numero][campo]) return;
       const k = campo + '|' + p[campo];
       (gruposFecha[k] = gruposFecha[k] || []).push(p.numero);
+      cambian.add(p.numero);
     });
   });
   // Se cuenta lo que Supabase guardó de verdad: si los permisos no lo dejan,
@@ -4549,9 +4191,19 @@ async function actualizarFechasSeguimiento() {
       (data || []).forEach(p => guardados.add(p.numero));
     }
   }
-  if (coinciden > 0 && guardados.size === 0) {
+  if (cambian.size > 0 && guardados.size === 0) {
     aviso.innerHTML = '<div class="aviso error">Supabase no guardó ninguna fecha (probablemente tu usuario no tiene permiso para modificar pedidos).</div>';
     return;
+  }
+
+  // Pedidos abiertos que estuvieron en alguna Hoja de Carga anterior y ya no
+  // están en esta: lo más probable es que se hayan despachado.
+  const enArchivo = new Set(numeros);
+  const abiertos = [...new Set([...datosPendientes.herraje, ...datosPendientes.insumo].map(f => f.pedido_numero))].filter(n => !enArchivo.has(n));
+  let desaparecidos = [];
+  if (abiertos.length) {
+    const { data: vistos } = await obtenerTodasLasFilas(() => sb.from('seguimiento_pedidos').select('pedido_numero').in('pedido_numero', abiertos).order('pedido_numero'));
+    desaparecidos = (vistos || []).map(v => v.pedido_numero);
   }
 
   // Distribuidor y cliente de todos los pedidos del archivo (sirve para las
@@ -4560,13 +4212,71 @@ async function actualizarFechasSeguimiento() {
   const { error: errSeg } = await sb.from('seguimiento_pedidos').upsert(Object.values(dedup), { onConflict: 'pedido_numero' });
 
   await cargarTodo();
-  let mensaje = `<div class="aviso ok">Fechas actualizadas en ${guardados.size} pedido(s).</div>`;
+  let mensaje = `<div class="aviso ok">${guardados.size ? `Cambió la fecha de ${guardados.size} pedido(s)` : 'Ninguna fecha cambió'} (de ${coinciden} del archivo que están en el sistema).</div>`;
   if (errSeg) mensaje += `<div class="aviso error">Las fechas se guardaron, pero no se pudieron guardar distribuidor/cliente para las etiquetas: ${errSeg.message}. Falta crear la tabla "seguimiento_pedidos" en Supabase.</div>`;
   if (sinPedido > 0) {
     mensaje += `<div class="aviso info">${sinPedido} pedido(s) del archivo todavía no existen en el sistema — no se tocan hasta que entren por "Importar del sistema".</div>`;
   }
   aviso.innerHTML = mensaje;
   archivoInput.value = '';
+  if (desaparecidos.length) await ofrecerEntregaDesaparecidos(desaparecidos);
+}
+
+// Ventana con los pedidos que salieron de la Hoja de Carga: casi siempre es
+// porque se despacharon, pero alguno pudo haberse eliminado, así que se
+// confirma antes de marcarlos entregados.
+async function ofrecerEntregaDesaparecidos(numeros) {
+  if (!puedeEscribir() || !columnaEntregaOk) return;
+  const info = {};
+  ['herraje', 'insumo'].forEach(ru => datosPendientes[ru].forEach(f => {
+    if (!numeros.includes(f.pedido_numero)) return;
+    const p = info[f.pedido_numero] || (info[f.pedido_numero] = { cliente: f.cliente || '', salida: f.fecha_salida || '', faltan: new Set() });
+    if (Number(f.pendiente) > 0.005) p.faltan.add(ru + '|' + f.material_codigo);
+  }));
+  const lista = numeros.filter(n => info[n]).sort((a, b) => (info[a].salida || '9999').localeCompare(info[b].salida || '9999') || a - b);
+  if (!lista.length) return;
+
+  const ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.45);z-index:1100;display:flex;align-items:flex-start;justify-content:center;padding-top:6vh;';
+  ov.innerHTML = `<div style="background:#fff;border-radius:8px;padding:20px;max-width:620px;width:94%;box-shadow:0 8px 30px rgba(0,0,0,.3);border-top:4px solid #FFCC03;">
+    <h3 style="margin:0 0 6px;">Pedidos que ya no están en la Hoja de Carga</h3>
+    <div style="font-size:13px; margin-bottom:8px;">Estaban en una Hoja de Carga anterior y en esta no aparecen: lo más probable es que <strong>se hayan despachado</strong>.
+      Destildá los que no salieron (por ejemplo, si se eliminaron) y confirmá la fecha.</div>
+    <div class="fila-form" style="margin-bottom:6px;">
+      <label>Fecha real de entrega <input type="date" id="epd2-fecha" value="${fechaLocalISO(new Date())}"></label>
+    </div>
+    <div style="max-height:45vh; overflow:auto; border:1px solid #e8e6e0; border-radius:4px;">
+      <table class="pedidos" style="margin:0;"><thead><tr>
+        <th><input type="checkbox" id="epd2-todos" checked title="Tildar / destildar todos"></th>
+        <th>Pedido</th><th>Cliente</th><th>F. salida</th><th>Material</th></tr></thead><tbody>${lista.map(n => `
+        <tr><td><input type="checkbox" class="epd2-chk" value="${n}" checked></td>
+          <td><strong>${n}</strong></td><td>${escaparHTML(info[n].cliente)}</td>
+          <td>${info[n].salida ? formatearFechaCorta(info[n].salida) : '—'}</td>
+          <td>${info[n].faltan.size ? `<span class="chip falta">Faltan ${info[n].faltan.size}</span>` : '<span class="chip entregado">Listo</span>'}</td></tr>`).join('')}
+      </tbody></table>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;">
+      <button id="epd2-no" class="primario" style="background:var(--gris-claro);">Ahora no</button>
+      <button id="epd2-si" class="primario"></button>
+    </div></div>`;
+  document.body.appendChild(ov);
+  const $ = id => ov.querySelector('#' + id);
+  const tildados = () => Array.from(ov.querySelectorAll('.epd2-chk:checked')).map(c => parseInt(c.value));
+  const actualizarBoton = () => { const n = tildados().length; $('epd2-si').textContent = `Marcar ${n} entregado(s)`; $('epd2-si').disabled = !n; };
+  $('epd2-todos').onchange = () => { ov.querySelectorAll('.epd2-chk').forEach(c => { c.checked = $('epd2-todos').checked; }); actualizarBoton(); };
+  ov.querySelectorAll('.epd2-chk').forEach(c => { c.onchange = actualizarBoton; });
+  actualizarBoton();
+  $('epd2-no').onclick = () => ov.remove();
+  $('epd2-si').onclick = async () => {
+    const nums = tildados();
+    const fecha = $('epd2-fecha').value;
+    if (!nums.length) return;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) { alert('Elegí la fecha real de entrega.'); return; }
+    $('epd2-si').disabled = true;
+    $('epd2-si').textContent = 'Marcando...';
+    if (await marcarEntregados(nums, fecha)) ov.remove();
+    else actualizarBoton();
+  };
 }
 
 // ---------------------------------------------------------------------
